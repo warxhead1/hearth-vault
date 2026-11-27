@@ -16,7 +16,12 @@ pack() { # target suffix features...
     local name="hearth-vault-$TAG-$target$suffix" exe=hearth-vault
     [[ $target == *windows* ]] && exe=hearth-vault.exe
     local build=cargo
-    [[ $target == *musl* ]] && build=cross  # no musl gcc on the host; cross builds in a container
+    if [[ $target == *musl* ]]; then
+        # No musl gcc on the host: build in cross's container, with the host's
+        # sccache/clang/mold cargo config neutralised (absent in the container).
+        build=cross
+        export CROSS_CONTAINER_OPTS="-e RUSTC_WRAPPER= -e CARGO_BUILD_RUSTC_WRAPPER= -e CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=cc -e CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS= -e CARGO_BUILD_RUSTFLAGS="
+    fi
     $build build --release --locked --target "$target" "$@"
     local files=("target/$target/release/$exe" README.md SECURITY.md MIGRATING.md LICENSE-MIT LICENSE-APACHE)
     if [[ $target == *windows* ]]; then
