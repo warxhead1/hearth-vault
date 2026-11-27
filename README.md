@@ -15,10 +15,15 @@ an agent, a log aggregator, or a terminal scrollback could capture it:
 - mint a short-lived GitHub App installation token from a private key that is
   never exported (`github-app-token`)
 
+In plain words: your AI coding tool can run a command that needs an API
+key, and the key never appears in its chat, logs, or scrollback.
+
 ## Quickstart
 
-If you already have a `.env` file, this is the fastest path from there to a
-vault-backed project:
+Prebuilt Linux and Windows binaries are on the
+[releases page](https://github.com/warxhead1/hearth-vault/releases).
+With Rust installed you can build from source instead. If you already have a
+`.env` file, this is the fastest path from there to a vault-backed project:
 
 ```
 cargo install --locked --git https://github.com/warxhead1/hearth-vault

@@ -25,7 +25,7 @@ have_device=false
 have_headers=false
 
 # tpmrm0 is the kernel resource manager. Prefer it over raw tpm0: it arbitrates
-# between processes, which matters because hearth-api holds the TPM too.
+# between processes, which matters because other services hold the TPM too.
 for dev in /dev/tpmrm0 /dev/tpm0; do
     if [ -r "$dev" ]; then have_device=true; break; fi
 done

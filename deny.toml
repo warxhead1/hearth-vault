@@ -20,6 +20,9 @@ ignore = [
     # keyring/secret-service release built on zbus 6.
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; no patched version reachable via keyring" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; no patched version reachable via keyring" },
+    # chrono: "unmaintained" notice (all versions), not a vulnerability. Used
+    # for RFC 3339 parsing and UTC timestamps in store.rs and main.rs only.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no vulnerability, small use, replace with jiff later" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; no patched version reachable via keyring" },
 ]
 

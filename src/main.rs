@@ -269,7 +269,7 @@ enum Commands {
         ///
         /// Do NOT turn this on for a consumer that CAPTURES exec's output as
         /// the value itself — e.g. `VAR="$(hearth-vault exec ... sh -c
-        /// 'printf %s "$VAR"')"`, the pattern tachyonac-engine's
+        /// 'printf %s "$VAR"')"`, the pattern a project's
         /// deploy/deploy.sh and scripts/devdb.sh both use. `--redact` would
         /// silently hand that capture the literal string `<vault:VAR>`
         /// instead of the real value, breaking the consumer outright. It is
@@ -617,7 +617,7 @@ enum Commands {
     /// Linux-only: the underlying probe needs `/proc`, which does not exist
     /// on macOS/Windows.
     ///
-    /// Example: hearth-vault seal-check --unit tachyonac.service
+    /// Example: hearth-vault seal-check --unit myapp.service
     /// Example: hearth-vault seal-check --all --prefix myapp/
     SealCheck {
         /// Check exactly this process ID.

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Run every gate CI runs, before pushing. CI's Linux/macOS/Windows jobs all
-# share the same fmt+clippy+test steps, so a failure here fails all three --
-# and a green run here means the only things CI can still tell you are the
-# genuinely platform-specific ones (Windows DACL/icacls, macOS Keychain).
+# The project's only CI gate. There is no hosted CI: this script runs on the
+# maintainer's machine as the pre-push hook. macOS Keychain and the Windows
+# DACL path are not executed here (Windows is cross-checked below).
 #
 # Install as a pre-push hook:  git config core.hooksPath .githooks
 set -euo pipefail
@@ -35,6 +34,27 @@ fi
 
 echo "==> cargo test --all-targets"
 cargo test --all-targets
+
+echo "==> cargo build --no-default-features"
+cargo build --quiet --no-default-features
+
+echo "==> cargo build --features tpm2 (needs libtss2-dev)"
+cargo build --quiet --features tpm2
+
+# musl is statically linked, so any dependency that reaches for a C library
+# fails here and nowhere else.
+if rustup target list --installed | grep -qx x86_64-unknown-linux-musl \
+    && command -v x86_64-linux-musl-gcc >/dev/null; then
+    echo "==> musl build is static"
+    cargo build --quiet --locked --target x86_64-unknown-linux-musl
+    bin=target/x86_64-unknown-linux-musl/debug/hearth-vault
+    if ldd "$bin" 2>&1 | grep -q '=>'; then
+        echo "FAIL: musl build is dynamically linked"; ldd "$bin"; exit 1
+    fi
+    "$bin" --version
+else
+    echo "==> SKIP musl build (needs the musl target and x86_64-linux-musl-gcc; scripts/release.sh builds it with cross)"
+fi
 
 # Windows has no libsecret and a completely separate ACL path, so it is the
 # platform most likely to break from a Linux-only edit. Cross-compiling

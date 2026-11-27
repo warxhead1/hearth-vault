@@ -13,7 +13,7 @@
 //! Design constraints (see `exec --redact` docs for the user-facing story):
 //! - **Opt-in only.** Existing consumers capture exec's passthrough output
 //!   verbatim (e.g. `VAR="$(hearth-vault exec ... sh -c 'printf %s "$VAR"')"`
-//!   in tachyonac-engine's deploy scripts); redaction must never engage
+//!   in a project's deploy scripts); redaction must never engage
 //!   unless asked for.
 //! - **Streaming-safe.** A value split across two `read()` calls must still
 //!   be caught. We hold back the last `(longest pattern length - 1)` bytes

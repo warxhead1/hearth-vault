@@ -67,7 +67,7 @@
   children `exec` creates" — that is still true of an UNSEALED consumer and
   is narrowed, not retracted, below; the same day, a same-UID AI coding agent
   read a live credential straight out of `/proc/<engine-pid>/environ` for a
-  process launched via `hearth-vault exec --prefix tachyonac/`):
+  process launched via `hearth-vault exec --prefix myapp/`):
 
   - **An unsealed consumer is still fully exposed, unchanged from before.**
     `hearth-vault exec`'s parent process CANNOT close this for the child it
@@ -202,8 +202,8 @@ cargo tree --no-default-features --features os-keyring -e normal | grep -i reqwe
 strace -f -e trace=network hearth-vault set demo/key      # Linux
 ```
 
-CI runs checks 1 and 2 on every push (the `no-network-build` job), so a new
-call site added anywhere in the tree fails the build rather than shipping
+`scripts/preflight.sh`, the pre-push gate, runs checks 1 and 2, so a new
+call site added anywhere in the tree fails the push rather than shipping
 quietly.
 
 Two honest caveats:
@@ -217,12 +217,11 @@ Two honest caveats:
 
 ## Release artifacts — what is and isn't guaranteed
 
-Every tagged release is built by GitHub Actions from the tagged commit, on a
-stock runner of the target architecture. Nothing is cross-compiled, so each
-binary was produced by the real toolchain for the platform it claims. The
-workflow is [`.github/workflows/release.yml`](.github/workflows/release.yml)
-— plain and readable on purpose, because the build pipeline for a secrets
-tool should be auditable without trusting a release-automation framework.
+Release binaries are built on the maintainer's Linux machine by
+[`scripts/release.sh`](scripts/release.sh) from the tagged commit. There is
+no hosted CI. The Linux gnu, Linux musl and Windows (mingw cross-compiled,
+not run) binaries come from that one machine; there are no macOS binaries.
+Install on macOS with `cargo install`.
 
 **Verify what you download.** Each artifact ships a `.sha256`, and the
 release carries a combined `SHA256SUMS`:
@@ -233,14 +232,11 @@ sha256sum -c --ignore-missing SHA256SUMS
 
 Two things these artifacts do **not** currently give you:
 
-- **They are not code-signed.** macOS Gatekeeper and Windows SmartScreen
-  will warn on first run. Signing needs an Apple Developer ID and an
-  Authenticode certificate held as repository secrets; neither is set up
-  yet. Until then, checksum verification is the check that matters — or
+- **They are not code-signed.** Windows SmartScreen will warn on first run. Signing needs an Authenticode certificate; none is set up yet. Until then, checksum verification is the check that matters — or
   build from source:
   `cargo install --locked --git https://github.com/warxhead1/hearth-vault`.
 - **The build is not reproducible.** An identical rebuild is not
-  bit-for-bit guaranteed, so a checksum proves *what CI produced*, not
+  bit-for-bit guaranteed, so a checksum proves *what the maintainer's build produced*, not
   independently *what the source implies*.
 
 ### What tier 2 needs at runtime
@@ -272,17 +268,16 @@ silently skips reads exactly like a test that passed.
 
 | Claim | Where it is proven | Strength |
 |---|---|---|
-| Builds + full test suite | Linux, macOS, Windows on every push | real |
-| Tier 2 on macOS Keychain | macOS CI, real Keychain | real |
-| Tier 2 on Windows Credential Manager | Windows CI | real |
-| Tier 2 on Linux Secret Service | Linux CI, gnome-keyring on a private D-Bus | real |
-| Tier 1 TPM2 seal/unseal | Linux CI, **swtpm simulator** | logic only |
-| Tier 1 on real TPM hardware | opt-in self-hosted runner (`selfhosted.yml`) | real, but only when a maintainer runs it |
+| Builds + full test suite | Linux, by `scripts/preflight.sh` before every push | real |
+| Windows code type-checks and passes clippy | cross-compile to `x86_64-pc-windows-gnu` | compile only, never run |
+| Tier 2 on Linux Secret Service | `cargo test -- --ignored` on a desktop session with a keyring | real, when a maintainer runs it |
+| Tier 2 on macOS Keychain, Windows Credential Manager | **nowhere** since hosted CI was removed | untested |
+| Tier 1 on real TPM hardware | `selfhosted.yml`, manual dispatch on the maintainer's TPM machine | real, only when run |
 | PCR0 actually resists a firmware change | **nowhere** — needs a reboot into changed firmware | manual |
-| Vault file permissions (Unix mode) | Linux + macOS CI | real |
-| Vault file DACL (Windows) | Windows CI, verified independently with `icacls` | real |
-| No HTTP client without the feature | Linux CI dependency-graph assertion | real |
-| Static musl artifact is really static | Linux CI, `ldd` dependency check | real |
+| Vault file permissions (Unix mode) | Linux test suite | real |
+| Vault file DACL (Windows) | **nowhere** since hosted CI was removed | untested |
+| No HTTP client without the feature | dependency-graph assertion in `scripts/preflight.sh` | real |
+| Static musl artifact is really static | `ldd` check in `scripts/preflight.sh` | real |
 
 The tier-2 tests are deliberately two-instance (seal with one backend handle,
 unseal with a second): a single-instance roundtrip passes against an in-memory

@@ -503,7 +503,7 @@ fn exec_redact_scrubs_value_the_child_echoes_to_stdout() {
 /// Plain `exec` (no `--redact`) is unchanged: an echoed secret still comes
 /// through verbatim. This pins the opt-in contract — redaction must never
 /// engage unless asked for, because existing consumers (e.g.
-/// tachyonac-engine's deploy scripts) capture exec's passthrough output as
+/// a project's deploy scripts) capture exec's passthrough output as
 /// the value itself.
 #[test]
 fn exec_without_redact_still_passes_the_value_through_verbatim() {
@@ -1310,6 +1310,21 @@ fn spawn_helper_child(extra_env: &[(&str, &str)]) -> std::process::Child {
     cmd.spawn().expect("spawn hermetic helper child")
 }
 
+/// The helper child seals itself only after its own exec and test-harness
+/// start-up, so probing right after `spawn` can see it still readable.
+/// A sealed same-UID process refuses `/proc/<pid>/environ`; wait for that.
+#[cfg(target_os = "linux")]
+fn wait_until_sealed(pid: u32) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::fs::read(format!("/proc/{pid}/environ")).is_ok() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "helper child {pid} never sealed itself"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 /// A plain (unsealed) process holding an env var whose NAME matches what
 /// this vault would generate for one of its keys is reported READABLE with
 /// that name flagged, and the command exits non-zero — the actionable
@@ -1381,6 +1396,7 @@ fn seal_check_pid_reports_sealed_for_a_self_sealed_process() {
         ("HV_TEST_HOLD_OPEN", "1"),
     ]);
     let pid = child.id();
+    wait_until_sealed(pid);
 
     let assert = fx
         .cmd()
