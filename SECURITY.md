@@ -182,15 +182,21 @@ license or activation call**. It does not open a socket at startup, on `init`,
 on `set`, on `exec`, or on any other command you might run a hundred times a
 day.
 
-There is exactly **one** command in the whole tool that touches the network:
-`github-app-token`, which POSTs to `api.github.com` to exchange a signed JWT
-for a GitHub App installation token. That is the operation you asked for; it
-cannot happen unless you type it.
+Exactly **two** commands in the whole tool touch the network:
+
+- `github-app-token` POSTs to `api.github.com` to exchange a signed JWT for a
+  GitHub App installation token.
+- `ibkr-oauth live-session-token` POSTs to `api.ibkr.com` (or the
+  `--base-url` you pass) for an Interactive Brokers live session token, and
+  only when no cached token is still good for an hour.
+
+Each is the operation you asked for; it cannot happen unless you type it.
+`ibkr-oauth keygen` does not touch the network.
 
 You do not have to take that on faith. Three checks, in increasing strength:
 
 ```sh
-# 1. Every outbound URL in the source. Expect exactly one hit.
+# 1. Every outbound host in the source. Expect api.github.com and api.ibkr.com.
 grep -rn 'https\?://' src/ --include='*.rs'
 
 # 2. The HTTP client is a build feature. Compile without it and there is no
@@ -198,7 +204,8 @@ grep -rn 'https\?://' src/ --include='*.rs'
 cargo build --no-default-features --features os-keyring
 cargo tree --no-default-features --features os-keyring -e normal | grep -i reqwest   # no output
 
-# 3. Watch it. Nothing should appear except when you run github-app-token.
+# 3. Watch it. Nothing should appear except when you run github-app-token
+#    or ibkr-oauth live-session-token.
 strace -f -e trace=network hearth-vault set demo/key      # Linux
 ```
 

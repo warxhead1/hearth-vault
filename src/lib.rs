@@ -8,6 +8,9 @@
 pub mod agent;
 pub mod crypto;
 pub mod hsm;
+/// Network code: compiled only with the `ibkr-oauth` feature.
+#[cfg(feature = "ibkr-oauth")]
+pub mod ibkr;
 pub mod redact;
 pub mod scan;
 pub mod sensitive;
