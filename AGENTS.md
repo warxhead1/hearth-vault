@@ -210,6 +210,10 @@ is compromised.
 - `hearth-vault exec --prefix <p> -- <command>` — the primary path.
 - `hearth-vault sign ...`, `hearth-vault github-app-token ...` — derived
   output only.
+- `hearth-vault ibkr-oauth live-session-token --prefix <p> -- <command>` —
+  runs the command with an Interactive Brokers live session token in its
+  environment, scrubbed from its output. `ibkr-oauth keygen` writes only
+  public files.
 - `hearth-vault list`, `hearth-vault has <key>`, `hearth-vault status` —
   metadata only, never values.
 - `hearth-vault import-env <file> --prefix <p>` — migrates a `.env` file

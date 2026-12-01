@@ -331,6 +331,116 @@ both refuse outright off-TTY unless `HEARTH_VAULT_ALLOW_NON_TTY=1` is set,
 which is an explicit opt-out for a controlled path (systemd, a CI runner you
 trust), not something to reach for by default.
 
+## Interactive Brokers Web API (OAuth 1.0a)
+
+`hearth-vault ibkr-oauth` lets an unattended program call the IBKR Web API
+without the two RSA private keys or the access token secret leaving the
+vault process. The vault runs IBKR's live session token (LST) handshake,
+checks the result against IBKR's signature, and hands your program only the
+LST.
+
+IBKR documents OAuth 1.0a for institutional clients: advisors, organisations,
+introducing brokers and third-party services
+([IBKR: OAuth 1.0a](https://www.interactivebrokers.com/docs/web-api/authentication/oauth-1a/introduction),
+[registration process](https://www.interactivebrokers.com/docs/web-api/authentication/oauth-1a/first-party-oauth/registration-process.md)).
+Individual account holders report that the self-service page works for them
+too ([ibind: OAuth 1.0a](https://github.com/Voyz/ibind/blob/master/docs/oauth/oauth_1a.md)).
+Check with IBKR before you depend on it.
+
+### 1. Generate the keys
+
+```sh
+hearth-vault ibkr-oauth keygen --prefix myapp/ --out ./ibkr-public
+```
+
+This stores three vault keys:
+
+| Key | Tier | What it is |
+|---|---|---|
+| `myapp/ibkr_oauth_signature_key` | 4 | RSA-2048 private key that signs the handshake |
+| `myapp/ibkr_oauth_encryption_key` | 4 | RSA-2048 private key that decrypts the access token secret |
+| `myapp/ibkr_oauth_dh_prime` | 3 | 2048-bit Diffie-Hellman prime, hex (public) |
+
+It writes only public files to `./ibkr-public`: `public_signature.pem`,
+`public_encryption.pem` and `dhparam.pem`. They match what `openssl rsa
+-pubout` and `openssl dhparam` produce. The safe prime takes about a minute
+to generate. To reuse a `dhparam.pem` you already have, pass `--dhparam
+FILE`. The command refuses to replace existing keys or files unless you pass
+`--force`. A forced run means a new upload and a new access token at IBKR.
+
+If you already registered keys made with `openssl`, import them instead:
+
+```sh
+hearth-vault import private_signature.pem --key myapp/ibkr_oauth_signature_key --tier 4
+hearth-vault import private_encryption.pem --key myapp/ibkr_oauth_encryption_key --tier 4
+hearth-vault set myapp/ibkr_oauth_dh_prime    # the prime from `openssl dhparam -in dhparam.pem -text`, hex, no colons
+```
+
+### 2. Register them on IBKR's self-service page
+
+1. Log in at IBKR's OAuth self-service page,
+   `https://ndcdyn.interactivebrokers.com/sso/Login?action=OAUTH&RL=1&ip2loc=US`.
+   If it sends you to another IBKR site, open your usual IBKR login page,
+   append `&action=OAUTH` to its URL, and log in.
+2. Choose a consumer key: 9 characters, A-Z. Click **Save Key**.
+3. Upload `public_signature.pem` as the public signing key,
+   `public_encryption.pem` as the public encryption key, and `dhparam.pem`
+   as the Diffie-Hellman parameters.
+4. Click **Generate Token**. Copy the access token and the access token
+   secret now: the page does not show them again.
+5. Turn on **Enable OAuth Access**.
+
+IBKR says a new consumer key becomes valid after the next midnight in its
+region (New York, Zug or Hong Kong). Log in with paper credentials to
+register a paper account; use separate keys for paper and live.
+
+### 3. Store what IBKR issued
+
+```sh
+hearth-vault set myapp/ibkr_oauth_consumer_key myapp/ibkr_oauth_access_token
+hearth-vault set --tier 4 myapp/ibkr_oauth_access_token_secret
+```
+
+Each `set` prompts for the value with hidden input. Tier 4 keeps the access
+token secret out of every `exec` environment. Only `ibkr-oauth` reads it.
+
+### 4. Run your program with a live session token
+
+```sh
+hearth-vault ibkr-oauth live-session-token --prefix myapp/ -- ./my-trader
+```
+
+The child gets these environment variables. Their values are scrubbed from
+its stdout and stderr, as `exec --redact` does:
+
+| Variable | Value |
+|---|---|
+| `IBKR_OAUTH_LST` | the live session token (base64) |
+| `IBKR_OAUTH_LST_EXPIRES_MS` | its expiry, milliseconds since the Unix epoch |
+| `IBKR_OAUTH_CONSUMER_KEY` | your consumer key |
+| `IBKR_OAUTH_ACCESS_TOKEN` | your access token |
+| `IBKR_OAUTH_REALM` | the realm, `limited_poa` by default |
+| `IBKR_OAUTH_BASE_URL` | the API base URL, `https://api.ibkr.com/v1/api` by default |
+
+Your program signs each API request with HMAC-SHA256 under the LST, as IBKR's
+[authenticated requests](https://www.interactivebrokers.com/docs/web-api/authentication/oauth-1a/authenticated-requests)
+page describes.
+
+An LST lasts about 24 hours. The vault caches it, encrypted, at
+`myapp/ibkr_oauth_lst_cache` (tier 4) and reuses it while more than an hour
+remains, so many short runs a day share one handshake. Concurrent runs take
+the vault lock for the handshake, so they mint one token between them.
+`--refresh` forces a new handshake.
+
+When IBKR rejects the token, exit with code **77**. The vault then drops the
+cached token and passes 77 through. It does not retry, so the next run
+starts a fresh handshake. Any other exit code leaves the cache alone.
+
+Other flags: `--realm test_realm` for IBKR's `TESTCONS` consumer,
+`--base-url` for another endpoint. Without `-- <cmd>`, the command prints the
+token (or `--json` with `live_session_token` and `expires_ms`), and only to a
+terminal, as `github-app-token` does.
+
 ## Silencing a false positive in `scan`
 
 `hearth-vault scan` matches by shape, so documentation examples, test

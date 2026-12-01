@@ -262,6 +262,16 @@ github-app-token --installation-id ID [--json] [--repository NAME]... [--permiss
                          is propagated, and no TTY is needed (agents and
                          scripts). `--permission contents=read` (repeatable)
                          narrows the token below the installation's grant.
+ibkr-oauth keygen --prefix P --out DIR [--force] [--dhparam FILE]
+                         Generate the Interactive Brokers OAuth 1.0a RSA keys
+                         (vault, tier 4) and DH prime (vault), and write only
+                         the three public files IBKR asks for to DIR.
+ibkr-oauth live-session-token --prefix P [--realm R] [--base-url URL] [--json] [--refresh] [-- CMD...]
+                         Run IBKR's live session token handshake inside the
+                         vault process and check the result. With `-- CMD`,
+                         CMD gets IBKR_OAUTH_* env vars, scrubbed from its
+                         output. The token is cached in the vault and reused
+                         while more than an hour remains. See USAGE.md.
 status [--json]         Show backend type, vault path, permissions, agent
                          state, and how many keys are due for rotation.
 backup [--output PATH]  Write an encrypted snapshot. Needs no passphrase —
