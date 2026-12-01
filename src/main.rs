@@ -379,6 +379,17 @@ enum Commands {
         #[arg(last = true)]
         command: Vec<String>,
     },
+    /// Interactive Brokers Web API OAuth 1.0a: generate the keys, and get a
+    /// live session token without the private keys or the access token
+    /// secret leaving the vault process.
+    ///
+    /// Talks to the network (live-session-token only), so it is behind the
+    /// `ibkr-oauth` feature, like github-app-token.
+    #[cfg(feature = "ibkr-oauth")]
+    IbkrOauth {
+        #[command(subcommand)]
+        action: ibkr_cmd::IbkrAction,
+    },
     /// Cryptographically sign a message using a private key stored in the vault.
     /// The private key never leaves the vault process. Outputs base64-encoded
     /// signature to stdout.
@@ -665,6 +676,9 @@ macro_rules! note {
         }
     };
 }
+
+#[cfg(feature = "ibkr-oauth")]
+mod ibkr_cmd;
 
 /// True when hearth-vault should refuse to write a secret value to a
 /// stream/file for this invocation, given whether stdout is a terminal and
@@ -1001,6 +1015,8 @@ fn main() -> anyhow::Result<()> {
             exec,
             &command,
         )?,
+        #[cfg(feature = "ibkr-oauth")]
+        Commands::IbkrOauth { action } => ibkr_cmd::run(vault_path, backend, action)?,
         Commands::Scan {
             path,
             json,
